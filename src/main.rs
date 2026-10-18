@@ -41,7 +41,38 @@ impl Choice {
 		}
 	}
 }
+
+/// Constant-time equality check for two single bytes.
+/// Returns 'Choice(0xFF)' if 'a == b', and 'Choice(0x00)' otherwise.
+#[inline(always)]
+pub fn ct_eq_u8(a: u8,b: u8) -> Choice {
+	// XOR will give 0 if and only if all bits matched .
+	let diff = a ^b;
+	// now we will collapse 8 bits of diff into msb 
+	// if diff = 0 , both diff and -diff have msb = 0.
+	// if diff !=0 .either one will have msb =1 .
+	let is_non_zero = (diff | diff.wrapping_neg()) >> 7;
+	// now adding invert 1 so it will result the true or fasle
+	let is_equal = is_non_zero ^ 1;
+		
+	// now crate a choice from this is_queal value
+	Choice::from_bit(is_equal)
+}
+/// Constant -time comparison of two single byte slices
+/// this will always processes every byte regardless of where a mismatch occurs.
+pub fn ct_eq_slices(a : &[u8],b : &[u8]) -> Choice {
+	if a.len() != b.len() {
+		return Choice::from_bit(0);
+	}
+	let mut accumulator: u8 = 0;
 	
+	// Bitwise or accumulates any differing bits without early exit 
+	for i in 0..a.len() {
+		accumulator |= a[i] ^ b[i];
+	}
+	ct_eq_u8(accumulator,0)
+}
+
 
 fn main(){
 	// this is a demonstrratin on this concept
@@ -57,6 +88,10 @@ fn main(){
 	println!("valid tag: {:02x?}",&valid_tag);
 	println!("forged tag: {:02x?}",&forged_tag);
 	
+	let is_valid = ct_eq_slices(&expected_tag,&valid_tag);
+	let is_forged = ct_eq_slices(&expected_tag,&forged_tag);
+	println!("Valid tag match: {}",is_valid.into_bool());
+	println!("Forged tag match: {}",is_forged.into_bool());
 		
 	
 }
