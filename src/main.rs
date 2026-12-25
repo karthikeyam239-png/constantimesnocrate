@@ -86,9 +86,30 @@ pub fn ct_select_u8(a : u8,b : u8,choice: Choice) -> u8 {
 /// this is Constant time conditional selection for 'u64' words useful for big integer 
 pub fn ct_select_u64(a: u64,b : u64,choice: Choice) -> u64 {
 	// now will extend the 8-bit mask into a 64 bit mask (0xF....F).
-	let mask = (choice.unwrap_mask() as i8) as i64 as i64;
+	let mask = (choice.unwrap_mask() as i8) as i64 as u64;
 	b ^ (mask & (a ^ b))
 }
+/// this is Constant-tiem conditional swap of two equal-length byte buffers in place
+/// this will swap 'a' and 'b' if  choice is ture('0xFF');we will leave them unchanged if false(0x00).
+pub fn ct_swap_slices(a : &mut [u8],b : &mut [u8],choice:Choice) {
+	assert_eq!(a.len(),b.len(),"Buffers must have identical lengths");
+	let mask = choice.unwrap_mask();
+	for i in 0..a.len() {
+		let diff = mask & (a[i] ^ b[i]);
+		a[i] ^= diff;
+		b[i] ^= diff;
+	}
+}
+/// Constant-time conditional copy into dst from src
+/// overwriters dst with src if choice is true(0xff).if not keeps unchanged 
+pub fn ct_assign_slices(dst: &mut [u8],src : &[u8],choice:Choice) {
+	assert_eq!(dst.len(),src.len(),"buffers should be same legnth");
+	let mask = choice.unwrap_mask();
+	for i in 0..dst.len() {
+		dst[i] = dst[i] ^ (mask & (dst[i] ^ src[i]));
+	}
+}
+
 
 fn main(){
 	// this is a demonstrratin on this concept
@@ -108,6 +129,25 @@ fn main(){
 	let is_forged = ct_eq_slices(&expected_tag,&forged_tag);
 	println!("Valid tag match: {}",is_valid.into_bool());
 	println!("Forged tag match: {}",is_forged.into_bool());
+	
+	// now  this will be a demostraoin
+	// we will select a fallback key on authentication failure without branching on whether decryption succeeded.
+	let real_session_key = [0xAAu8;16];
+	let dummy_reject_key = [0x00u8;16];
+	
+	let mut active_key = dummy_reject_key;
+	ct_assign_slices(&mut active_key,&real_session_key,is_valid);
+	println!("Selected key (valid): {:02x?}",&active_key[..4]);
+	ct_assign_slices(&mut active_key,&real_session_key,is_forged);
+	println!("Selected key (forged): {:02X?}",&active_key[..4]);
+	// now this another demonstratoin 
+	// this is conditional swap (used in montgomery ladder
+	let mut reg_x2 = [0x11u8;8];
+	let mut reg_x3 = [0x22u8;8];
+	let secret_scalar_bit = Choice::from_bit(1);
+	// now conditonal swap 
+	ct_swap_slices(&mut reg_x2,&mut reg_x3,secret_scalar_bit);
+	println!("Swapped reg_x2: {:02x?},reg_x3: {:02x?}",&reg_x2[..4],&reg_x3[..4]);
 		
 	
 }
