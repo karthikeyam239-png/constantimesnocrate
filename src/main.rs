@@ -72,7 +72,23 @@ pub fn ct_eq_slices(a : &[u8],b : &[u8]) -> Choice {
 	}
 	ct_eq_u8(accumulator,0)
 }
-
+/// now this is
+/// Constant-time conditional selection for a single byte.
+/// Retursn 'a' if 'choice' is True ('0xFF'), or 'b' if Flase ('0x00').
+#[inline(always)]
+pub fn ct_select_u8(a : u8,b : u8,choice: Choice) -> u8 {
+	let mask = choice.unwrap_mask();
+	// Standard branchless mulitplexer::
+	// if mask == 0xFF: b ^ (0Xff & (a ^ b)) =  b ^ a ^ b = a
+	// if mask == 0x00: b ^ (0x00 & (a ^b)) =  b ^ 0 = b 
+	b ^ (mask & (a ^ b))
+}
+/// this is Constant time conditional selection for 'u64' words useful for big integer 
+pub fn ct_select_u64(a: u64,b : u64,choice: Choice) -> u64 {
+	// now will extend the 8-bit mask into a 64 bit mask (0xF....F).
+	let mask = (choice.unwrap_mask() as i8) as i64 as i64;
+	b ^ (mask & (a ^ b))
+}
 
 fn main(){
 	// this is a demonstrratin on this concept
